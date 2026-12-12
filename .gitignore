@@ -1,0 +1,23 @@
+.superpowers/
+# Per-machine Claude Code permission grants. The shared config in .claude/
+# (commands/, launch.json) is tracked; this file is not.
+.claude/settings.local.json
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+.venv/
+# 备用解释器建的 venv（见 docs/log 生产导入一节）
+.venv-*/
+.next/
+.pytest_cache/
+.vercel
+.env*
+
+# Subagent 把 scratchpad 的绝对路径当成了文件名，落在仓库根目录
+# （盘符后的冒号被写成 U+F03A，所以看起来像一个普通文件名）。
+*scratchpad*
+
+# Brokerage statements. Local only -- never belongs in the repo.
+statement/

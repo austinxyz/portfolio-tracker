@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: stock-positions-backend
+    runtime: python
+    rootDir: backend
+    healthCheckPath: /health
+    # Render's Python runtime does not ship uv, so install it first. uv only
+    # resolves the lockfile into a requirements.txt here — the runtime itself
+    # runs plain uvicorn, so a missing/misplaced uv can't break the start
+    # command after a successful build.
+    buildCommand: "pip install uv && uv export --no-dev --no-hashes --format requirements-txt > requirements.txt && pip install -r requirements.txt"
+    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false

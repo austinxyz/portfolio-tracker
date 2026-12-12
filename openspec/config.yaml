@@ -1,0 +1,119 @@
+schema: superpowers-driven
+
+project:
+  dev_stack_command: "docker start stock-positions-db && (cd backend && uv run uvicorn app.main:app --port 8000) & (cd frontend && npm run dev)"
+  test_commands:
+    - "cd backend && uv run pytest"
+    - "cd backend && uv run pytest ../scripts/tests"
+    - "cd frontend && npm run test"
+    # Neither of these was listed, so neither was run. react-hooks/* are
+    # errors here and blocked a group with every test green, and tsc had
+    # been failing on a test file since it was written.
+    - "cd frontend && npm run lint"
+    - "cd frontend && npx tsc --noEmit"
+  # Real browser, real layout. Everything phrased in pixels -- ring sizes,
+  # horizontal overflow, panel width -- is invisible to jsdom, which does
+  # not lay anything out: a probe that removed the ring's narrow-screen
+  # shrink left all 559 vitest tests green and failed here.
+  # Needs the backend up; the frontend server it starts for itself, with a
+  # throwaway Basic Auth pair so the gate stays on without anyone handing
+  # the suite the owner's password.
+  e2e_command: "cd frontend && npm run e2e"
+  design_system: "custom"
+  custom_verification_checks:
+    - 'grep -rn "createClient\|supabase-js\|NEXT_PUBLIC_SUPABASE" frontend/app frontend/lib || true'
+    - 'grep -rn "localhost" backend/app/config.py || true'
+    # The three below are ACCESS-CONTROL guards, and unlike the two above
+    # they exit nonzero when violated rather than printing for a human.
+    #
+    # THEY ARE COARSE, AND THEY ARE NOT THE DEFENCE. Any of them can be
+    # defeated by ordinary refactoring -- writing `FastAPI(` across lines,
+    # renaming a variable, restructuring the guard clause -- and passing
+    # them does not mean the gate works. The defence is
+    # frontend/tests/proxy.test.ts and backend/tests/test_public_surface.py.
+    # These exist to catch the whole mechanism being removed, which is the
+    # one failure a behavioural test cannot see: a deleted proxy.ts takes
+    # its own tests with it.
+    #
+    # 1. The gate exists under the name Next 16 actually loads. A file called
+    #    middleware.ts is silently ignored -- build passes, deploy succeeds,
+    #    site stays open -- so no behavioural test can catch it.
+    - 'test -f frontend/proxy.ts && ! test -f frontend/middleware.ts && ! test -f frontend/middleware.js'
+    # 2. Missing configuration must not fall through to NextResponse.next().
+    #    Fail-open turns a typo in the Vercel dashboard into a silently
+    #    public site that looks exactly like a working one.
+    - '! grep -A3 "if (!user || !password)" frontend/proxy.ts | grep -q "NextResponse.next()"'
+    # 3. FastAPI's docs endpoints stay closed. They answered 200 in
+    #    production for the life of this service.
+    - 'grep -q "docs_url=None" backend/app/main.py'
+
+context: |
+  # stock-positions — 个人持仓追踪应用
+
+  单用户 portfolio tracker。拥有 positions / transactions / daily-snapshot 数据，
+  同时对外暴露 REST（给 Next.js 前端）和 MCP（给 rwh-overlay skills）两套接口。
+
+  ## 架构纪律（不可违反，违反即 BLOCK）
+
+  - 浏览器只与 Next.js 通信。不直连 FastAPI，不直连 Supabase。
+  - 前端通过 Server Component 内的 server-side fetch 调用 FastAPI，
+    统一封装于 frontend/lib/api.ts。
+  - 只有 FastAPI 可以访问数据库。
+  - Supabase 仅作托管 Postgres 使用。不使用 RLS，不使用其自动生成的 REST API。
+  - migration 唯一来源：supabase/migrations/*.sql。不使用 Alembic。
+
+  ## 技术栈
+
+  - frontend/ — Next.js 16.2 App Router + React 19 + TypeScript + Tailwind 4
+    注意：这个 Next.js 版本有破坏性变更，写代码前读 node_modules/next/dist/docs/
+  - backend/  — FastAPI + Python 3.12 + SQLModel，用 uv 管理依赖
+  - DB        — Supabase 托管 Postgres
+  - 部署      — Vercel（前端）+ Render（FastAPI）+ Supabase 云库
+
+  ## 目录结构
+
+  backend/app/routers/    positions.py trades.py portfolio.py
+  backend/app/services/   同名 service 层，router 只做 HTTP 编解码
+  backend/app/models.py   SQLModel 表定义（Account / Lot / Trade / DailySnapshot）
+  backend/app/auth.py     get_current_user_id —— JWT HS256 依赖
+  backend/tests/          每个 router/service 一个 test 文件
+  frontend/app/           App Router 页面
+  frontend/lib/api.ts     唯一的后端调用封装，含 15s fetchWithTimeout
+  supabase/migrations/    唯一的 schema 来源
+
+  ## 测试
+
+  后端 pytest 从 backend/ 跑（uv run pytest）；scripts/ 不是独立 uv 项目，
+  共用 backend 的环境。前端 vitest 从 frontend/ 跑。
+  所有外部依赖（Anthropic API、yfinance）在测试中必须 mock，不得发出真实网络请求。
+  涉及外部 API 的功能，必须有超时与异常路径的测试。
+
+  ## 认证
+
+  单用户，Supabase JWT。后端从 Authorization: Bearer <token> 用
+  SUPABASE_JWT_SECRET（HS256，audience="authenticated"）校验，取 sub claim
+  作为 user_id —— 不透明外部标识符，text 类型，非本地 FK 目标。
+  前端通过 SERVICE_TOKEN 环境变量持有一枚长期 token 调用后端。
+
+  ## 平台坑（已踩过，不要重新发现）
+
+  - Render 免费档 15 分钟无请求即休眠，冷启动几十秒。超时/健康检查/等待时间
+    都要按这个量级设，否则"超时不足"看起来跟"功能没实现"完全一样。
+  - Server Component 的 fetch 必须设显式超时且短于平台函数执行上限，
+    否则冷启动时 error.tsx 根本没机会渲染，用户看到平台 504。
+  - Next.js 的 error.tsx 要用 unstable_retry() 而不是 reset()。
+    reset() 只重渲染子树、不重新取数，恰好在"后端刚醒"时失效。
+  - 部署配置类环境变量缺失时要启动即失败，不要留 localhost 兜底。
+  - 子目录的 .gitignore 会吃掉根目录的否定规则（frontend/.gitignore 的 .env*
+    会让根目录的 !.env.example 失效）。用 git check-ignore -v <路径> 查。
+
+rules:
+  specs:
+    - "所有 API endpoint 的 SHALL 语句必须写明认证要求（哪个依赖、缺 token 返回什么）。"
+    - "涉及外部 API（yfinance / Anthropic）的能力，必须有一条 SHALL 覆盖超时行为、一条覆盖异常路径。"
+  design:
+    - "任何 schema 变更：必须说明 supabase/migrations/ 下新增哪个文件、如何对云库执行、以及回滚方式。禁止提 Alembic。"
+    - "任何前端取数变更：必须说明超时值、失败时用户看到什么、以及 error boundary 的位置。"
+  tasks:
+    - "后端每个新 router 必须同时产出 service 层和 backend/tests/test_<name>_router.py + test_<name>_service.py 两个测试文件。"
+    - "前端改动禁止引入 supabase-js 或任何 NEXT_PUBLIC_SUPABASE_* 变量 —— 浏览器不直连 Supabase。"

@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/* The Tailwind half of the design tokens. app/tokens.ts is the other half,
+   and tests/tokens-consistency.test.ts asserts the two agree key by key.
+   Naming maps mechanically: `navLine` there is `--color-nav-line` here.
+
+   The page is LIGHT and only the sidebar is dark — `page` is the app
+   background, `nav` is the sidebar (and the full-page error/loading
+   screens, which reuse the dark side rather than owning their own). */
+@theme {
+  /* light side: the console itself */
+  --color-page: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-surface2: #f8fafc;
+  --color-ink: #020817;
+  --color-muted: #64748b;
+  --color-muted2: #94a3b8;
+  --color-hair: #e2e8f0;
+  --color-hair2: #f1f5f9;
+
+  /* dark side: sidebar, and the full-page error/loading screens */
+  --color-nav: #0f172a;
+  --color-nav-line: #1e293b;
+  --color-nav-fg: #f8fafc;
+  --color-nav-body: #e2e8f0;
+  --color-nav-muted: #94a3b8;
+  --color-nav-dim: #475569;
+  --color-nav-edge: #020817;
+  --color-nav-line2: #334155;
+
+  /* semantic */
+  --color-brand: #16a34a;
+  --color-gain: #15803d;
+  --color-loss: #ce2222;
+  --color-sel: #f0fdf4;
+
+  /* stale / missing quote — amber, not red: a stale price is this
+     deployment's normal state, not a fault */
+  --color-warn-bg: #fef3c7;
+  --color-warn-fg: #92400e;
+  --color-warn-bd: #f59e0b;
+
+  /* reserved for "we retried and it did not help" on the error screen */
+  --color-danger-bd: #7f1d1d;
+  --color-danger-bg: rgba(206,34,34,.14);
+  --color-danger-fg: #fca5a5;
+
+  /* Categorical — the console's first palette that means nothing.
+     See tokens.ts for why order carries no meaning here. */
+  --color-cat1: #0f766e;
+  --color-cat2: #1d4ed8;
+  --color-cat3: #7c3aed;
+  --color-cat4: #0891b2;
+  --color-cat5: #4f46e5;
+  --color-cat6: #0e7490;
+  --color-cat7: #6d28d9;
+  --color-rest: #cbd5e1;
+
+  --font-sans: var(--font-noto-sans-sc), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

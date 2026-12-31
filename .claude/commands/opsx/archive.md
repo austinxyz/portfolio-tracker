@@ -77,11 +77,11 @@ Open `openspec/specs/README.md`. Find the section listing capabilities. Add or u
 
 If the format differs, follow the existing pattern in this specific README — don't impose your own.
 
-### 5. Cleanup step 3 — update `CLAUDE.md` pitfalls
+### 5. Cleanup step 3 — update `docs/pitfalls.md`
 
-First, read `openspec/changes/archive/<date>-<name>/eval-log.md` (it was archived with the other artifacts). Find any entries where `attempt > 1` — these groups needed multiple evaluator passes, which is a structural signal that something non-obvious happened. For each such group, read the `findings` from the failed attempts: if they describe a foot-gun worth documenting (timing-sensitive behavior, env-var ordering, schema migration edge case, boundary condition the spec didn't make explicit), that's a CLAUDE.md pitfall candidate.
+First, read `openspec/changes/archive/<date>-<name>/eval-log.md` (it was archived with the other artifacts). Find any entries where `attempt > 1` — these groups needed multiple evaluator passes, which is a structural signal that something non-obvious happened. For each such group, read the `findings` from the failed attempts: if they describe a foot-gun worth documenting (timing-sensitive behavior, env-var ordering, schema migration edge case, boundary condition the spec didn't make explicit), that's a `docs/pitfalls.md` candidate.
 
-Then read the dev log entry at `docs/log/<date>.md` (if it exists) and the change diff via `git log --oneline <change-base-sha>..<change-head-sha>` plus `git diff <change-base-sha>..<change-head-sha>` (using the SHAs captured in step 2). If any non-obvious gotcha emerged (timing-sensitive bootstrap, env-var ordering, schema migration foot-gun, file-handling edge case), append a 2-3 line entry to the relevant section of `CLAUDE.md`'s Pitfalls.
+Then read the dev log entry at `docs/log/<date>.md` (if it exists) and the change diff via `git log --oneline <change-base-sha>..<change-head-sha>` plus `git diff <change-base-sha>..<change-head-sha>` (using the SHAs captured in step 2). If any non-obvious gotcha emerged (timing-sensitive bootstrap, env-var ordering, schema migration foot-gun, file-handling edge case), append a 2-3 line entry to the end of `docs/pitfalls.md`. Add a one-line rule to `CLAUDE.md`'s "Most important rules" only if every session needs it.
 
 If no new pitfall surfaced, skip this step. Don't fabricate pitfalls.
 
@@ -111,7 +111,7 @@ If Y, draft from the proposal + commits + review findings; let the user finalize
 ### 8. Commit cleanup + final summary
 
 ```bash
-git add openspec/specs/ CLAUDE.md README.md docs/log/
+git add openspec/specs/ CLAUDE.md README.md docs/pitfalls.md docs/log/
 git commit -m "chore: archive <name> cleanup (Purpose, README, pitfalls, dev log)"
 ```
 
@@ -125,5 +125,5 @@ Output:
 
 - NEVER skip Cleanup step 1 (Purpose). The TBD placeholder is the canonical example of what this rewrite is fixing.
 - DO ask for confirmation before updating project README — that's user-facing surface.
-- DO NOT fabricate pitfalls for CLAUDE.md if nothing genuinely surprised you in the change.
+- DO NOT fabricate pitfalls for `docs/pitfalls.md` if nothing genuinely surprised you in the change.
 - DO commit cleanup steps as one atomic commit (not per-file) so the archive log is clean.
